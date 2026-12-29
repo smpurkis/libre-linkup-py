@@ -99,12 +99,28 @@ def test_without_timezone():
     timestamp = "4/1/2024 4:36:19 PM"
     expected = datetime.strptime(timestamp, "%m/%d/%Y %I:%M:%S %p").timestamp()
     result = _convert_timestamp_string_to_datetime(timestamp, None)
-    assert result == 1711989379.0
+    assert result == expected
 
 
 def test_with_timezone():
     timestamp = "4/1/2024 4:36:19 PM"
     country = "GB"
-    dt = datetime.strptime(timestamp, "%m/%d/%Y %I:%M:%S %p")
     result = _convert_timestamp_string_to_datetime(timestamp, country)
     assert result == 1711985779.0
+
+
+@pytest.mark.parametrize(("month", "utc_hour"), [(1, 11), (7, 10)])
+def test_swedish_timezone(month, utc_hour):
+    timestamp = f"{month}/15/2024 12:00:00 PM"
+    result = _convert_timestamp_string_to_datetime(timestamp, "SE")
+    expected = datetime(2024, month, 15, utc_hour, tzinfo=pytz.UTC)
+    assert result == expected.timestamp()
+    assert result == _convert_timestamp_string_to_datetime(
+        timestamp, "Europe/Stockholm"
+    )
+
+
+@pytest.mark.parametrize("country", ["US", "ZZ"])
+def test_ambiguous_or_unknown_timezone(country):
+    with pytest.raises(pytz.UnknownTimeZoneError):
+        _convert_timestamp_string_to_datetime("1/15/2024 12:00:00 PM", country)
