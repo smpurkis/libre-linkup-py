@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, Union
 from libre_link_up.custom_types import (
     GlucoseSensorReading,
     LibreLinkUpUrl,
@@ -7,7 +7,7 @@ from libre_link_up.custom_types import (
     ReadingSource,
 )
 import requests
-from pytz import timezone
+from pytz import UnknownTimeZoneError, country_timezones, timezone
 from hashlib import sha256
 
 
@@ -17,7 +17,14 @@ def _convert_timestamp_string_to_datetime(
     # "8/16/2023 10:16:34 AM"
     dt = datetime.strptime(timestamp, "%m/%d/%Y %I:%M:%S %p")
     if country is not None:
-        tz = timezone(country)
+        try:
+            tz = timezone(country)
+        except UnknownTimeZoneError:
+            # A country code alone cannot identify a zone in multi-zone countries.
+            zones = country_timezones.get(country, [])
+            if len(zones) != 1:
+                raise
+            tz = timezone(zones[0])
         dt = tz.localize(dt)
     return dt.timestamp()
 
@@ -27,7 +34,7 @@ class LibreLinkUpClient:
         self,
         username: str,
         password: str,
-        url: LibreLinkUpUrl = LibreLinkUpUrl.EU,
+        url: Union[str, LibreLinkUpUrl] = LibreLinkUpUrl.EU,
         version: str = "4.16.0",
     ):
         """
